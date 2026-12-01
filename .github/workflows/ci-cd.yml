@@ -34,9 +34,20 @@ jobs:
 
       - name: Smoke test container
         run: |
-          podman run -d --name smoke -p 8080:8080 $LOCAL_IMAGE
-          sleep 3
-          curl -f http://localhost:8080/health
+          podman run -d --name smoke $LOCAL_IMAGE
+
+          echo "Menunggu aplikasi berjalan..."
+          sleep 5
+
+          echo "Memeriksa status container..."
+          podman ps -a
+
+          echo "Memeriksa log aplikasi..."
+          podman logs smoke
+
+          echo "Menguji endpoint health dari dalam container..."
+          podman exec smoke python -c "import urllib.request; response = urllib.request.urlopen('http://127.0.0.1:8080/health'); print(response.status); print(response.read().decode())"
+
           podman rm -f smoke
 
       - name: Simpan image sebagai arsip
