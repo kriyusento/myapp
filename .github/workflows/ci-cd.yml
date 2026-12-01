@@ -7,12 +7,11 @@ on:
   pull_request:
     branches: [main]
 
-env:
-  LOCAL_IMAGE: localhost/myapp:${{ github.sha }}
-  REMOTE_IMAGE: docker.io/${{ vars.DOCKERHUB_USERNAME }}/myapp
-
 permissions:
   contents: read
+
+env:
+  LOCAL_IMAGE: localhost/myapp:${{ github.sha }}
 
 jobs:
   ci:
@@ -34,11 +33,11 @@ jobs:
 
       - name: Build image dengan Podman
         run: |
-          podman build -t $LOCAL_IMAGE .
+          podman build -t "$LOCAL_IMAGE" .
 
       - name: Smoke test container
         run: |
-          podman run -d --name smoke $LOCAL_IMAGE
+          podman run -d --name smoke "$LOCAL_IMAGE"
 
           echo "Menunggu aplikasi berjalan..."
           sleep 5
@@ -56,7 +55,7 @@ jobs:
 
       - name: Simpan image sebagai arsip
         run: |
-          podman save -o image.tar $LOCAL_IMAGE
+          podman save -o image.tar "$LOCAL_IMAGE"
 
       - name: Scan kerentanan (Trivy)
         uses: aquasecurity/trivy-action@v0.36.0
@@ -79,11 +78,15 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
+    env:
+      REMOTE_IMAGE: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/myapp
+
     steps:
       - name: Download image hasil CI
         uses: actions/download-artifact@v4
         with:
           name: image
+          path: .
 
       - name: Load image
         run: |
@@ -91,7 +94,7 @@ jobs:
 
       - name: Login ke Docker Hub
         env:
-          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
           printf '%s' "$DOCKERHUB_TOKEN" | podman login docker.io \
@@ -100,8 +103,8 @@ jobs:
 
       - name: Beri tag dan push
         run: |
-          podman tag $LOCAL_IMAGE $REMOTE_IMAGE:${{ github.sha }}
-          podman tag $LOCAL_IMAGE $REMOTE_IMAGE:latest
+          podman tag "$LOCAL_IMAGE" "$REMOTE_IMAGE:${{ github.sha }}"
+          podman tag "$LOCAL_IMAGE" "$REMOTE_IMAGE:latest"
 
-          podman push $REMOTE_IMAGE:${{ github.sha }}
-          podman push $REMOTE_IMAGE:latest
+          podman push "$REMOTE_IMAGE:${{ github.sha }}"
+          podman push "$REMOTE_IMAGE:latest"
